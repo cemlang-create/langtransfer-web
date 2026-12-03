@@ -77,6 +77,8 @@
   tbody tr{cursor:pointer;} tbody tr:hover{background:#f6f2e8;}
   th.re, td.re{text-align:right;white-space:nowrap;}
   /* Auftragsliste: gefahrene Fahrten leicht ausgegraut, die nächste anstehende bestätigte Fahrt mit goldenem Hintergrund */
+  #listeBox tbody tr.trenner{cursor:pointer;} #listeBox tbody tr.trenner td{background:#f1ece0;padding:8px 12px;border-top:2px solid #e2dac6;} #listeBox tbody tr.trenner.jahr td{background:#e8dfc8;font-size:15px;} #listeBox tbody tr.trenner:hover td{background:#eadfc4;}
+  #listeBox tr.trenner .pfeil::before{content:"▾";display:inline-block;width:18px;} #listeBox tr.trenner.zu .pfeil::before{content:"▸";}
   #listeBox tbody tr.vergangen td{opacity:.55;} #listeBox tbody tr.vergangen:hover td{opacity:.9;}
   #listeBox tbody tr.naechste td{background:#f8ecd0;} #listeBox tbody tr.naechste:hover td{background:#f3e2bb;} #listeBox tbody tr.naechste td:first-child{box-shadow:inset 4px 0 0 var(--moss);}
   tbody tr:last-child td{border-bottom:none;}
@@ -756,6 +758,7 @@ async function ansichtUebersicht(noch){
 
 // ===================== ANSICHT: AUFTRÄGE =====================
 let suchTimer = null;
+let zugeklappt = null, bekannteMonate = null;   // zugeklappte Jahre/Monate der Auftragsliste (bleibt beim Filtern erhalten)
 async function ansichtAuftraege(params, noch){
   const status = params.get("status") || "alle", zeit = params.get("zeit") || "alle", suche = params.get("suche") || "", vonP = params.get("von") || "", bisP = params.get("bis") || "", sortP = params.get("sort") || "";
   const opt = (wert, text, aktiv) => `<option value="${wert}" ${wert === aktiv ? "selected" : ""}>${esc(text)}</option>`;
@@ -860,8 +863,28 @@ async function ansichtAuftraege(params, noch){
         return ab.faellig ? `<span class="badge warn">Offen</span><div class="klein">${art}</div>` : `<div class="klein">${art}</div>`;
       };
       const beinText = { hin: "Hinfahrt", rueck: "Rückfahrt" };
+      // Auf- und zuklappbare Trenner nach Jahr und Monat (nicht bei Sortierung nach Nummer)
+      const gruppiert = a.sort !== "nr";
+      const MONATSNAMEN = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+      const monatKey = (f) => (gruppiert ? (f.zeit ? new Date(f.zeit).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 7) : "0000-00") : "x");
+      const anzM = {}, anzJ = {};
+      fahrten.forEach((f) => { const m = monatKey(f); anzM[m] = (anzM[m] || 0) + 1; anzJ[m.slice(0, 4)] = (anzJ[m.slice(0, 4)] || 0) + 1; });
+      const heuteM = heuteStr.slice(0, 7), heuteJ = heuteStr.slice(0, 4);
+      const filterAktiv = !!(a.suche || a.von || a.bis);
+      if (!zugeklappt) { zugeklappt = new Set(); bekannteMonate = new Set(); }
+      Object.keys(anzM).forEach((m) => { if (!bekannteMonate.has(m)) { bekannteMonate.add(m); if (m !== heuteM) zugeklappt.add("M" + m); } });   // neue Monate starten zu, nur der aktuelle offen
+      const sichtbarM = (m) => filterAktiv || !zugeklappt.has("M" + m);
+      let letzterM = "", letzteJ = "";
+      const spaltenZahl = (aufraeumen ? 1 : 0) + 8;
+      const kopfZeile = (m, j) => {
+        if (!gruppiert) return "";
+        let h = "";
+        if (j !== letzteJ) { letzteJ = j; h += `<tr class="trenner jahr" data-j="${j}"><td colspan="${spaltenZahl}"><span class="pfeil"></span><strong>${j === "0000" ? "Ohne Datum" : j}</strong> <span class="klein">· ${anzJ[j]} Fahrt${anzJ[j] === 1 ? "" : "en"}</span></td></tr>`; }
+        if (m !== letzterM) { letzterM = m; h += `<tr class="trenner monat" data-m="${m}" data-j="${j}"><td colspan="${spaltenZahl}"><span class="pfeil"></span><strong>${j === "0000" ? "Ohne Datum" : MONATSNAMEN[Number(m.slice(5, 7)) - 1] + " " + j}</strong> <span class="klein">· ${anzM[m]} Fahrt${anzM[m] === 1 ? "" : "en"}</span></td></tr>`; }
+        return h;
+      };
       $("listeBox").innerHTML = `<div class="tabellenrahmen"><table><thead><tr>${aufraeumen ? '<th style="width:30px;"><input type="checkbox" id="alleWaehlen" title="Alle sichtbaren auswählen"></th>' : ""}<th>Fahrt</th><th>Nr.</th><th>Referenz</th><th>Kunde</th><th>Strecke</th><th>Preis</th><th>Abrechnung</th><th>Status</th></tr></thead><tbody>` +
-        fahrten.map((f) => { const r = f.r, zweite = f.typ === "rueck"; const klasse = f.zeit && new Date(f.zeit).getTime() < jetztMs ? "vergangen" : (f === naechste ? "naechste" : ""); return `<tr${klasse ? ` class="${klasse}"` : ""} data-ref="${esc(r.referenz)}" data-id="${esc(r.id)}"${zweite ? ' data-fahrt="rueck"' : ""}>
+        fahrten.map((f) => { const r = f.r, zweite = f.typ === "rueck"; const gm = monatKey(f), gj = gm.slice(0, 4); const kopf = kopfZeile(gm, gj); const klasse = f.zeit && new Date(f.zeit).getTime() < jetztMs ? "vergangen" : (f === naechste ? "naechste" : ""); return kopf + `<tr${klasse ? ` class="${klasse}"` : ""} data-m="${gm}" data-j="${gj}" data-ref="${esc(r.referenz)}" data-id="${esc(r.id)}"${zweite ? ' data-fahrt="rueck"' : ""}>
           ${aufraeumen ? `<td>${zweite || r.quelle === "krankenfahrt" ? "" : `<input type="checkbox" class="auswahl" data-id="${esc(r.id)}" ${auswahl.has(r.id) ? "checked" : ""}>`}</td>` : ""}<td>${esc(zeitText(f.zeit))}${beinText[f.typ] ? `<div class="klein">${beinText[f.typ]}</div>` : ""}</td>
           <td>${zweite ? "" : r.quelle === "krankenfahrt" ? `<input type="text" inputmode="numeric" class="kfNr" data-ref="${esc(r.referenz)}" data-fahrt="${esc(r.kfFahrtId)}" value="${esc(r.nr || "")}" placeholder="–" style="width:62px;padding:4px 6px;">` : esc(r.nr || "")}</td>
           <td><strong>${esc(r.referenz)}</strong><div class="klein">${r.quelle === "vermittlung" ? esc(r.plattform || "Vermittlung") : r.quelle === "taxi" ? "Taxifahrt" : r.quelle === "krankenfahrt" ? "Krankenfahrt · " + (r.krankenfahrtTyp || "") + (r.aufAbruf ? " (auf Abruf)" : "") : r.quelle === "pauschal" ? "Pauschal" : "Online"}</div>${r.freifahrt ? '<div class="klein">Freifahrt</div>' : ""}</td>
@@ -876,7 +899,23 @@ async function ansichtAuftraege(params, noch){
       const checkbox = (tr) => [...document.querySelectorAll("#listeBox .auswahl")].find((c) => c.dataset.id === tr.dataset.id);
       document.querySelectorAll("#listeBox .auswahl").forEach((cb) => cb.addEventListener("change", () => { if (cb.checked) auswahl.add(cb.dataset.id); else auswahl.delete(cb.dataset.id); auswahlAnzeigen(); }));
       if ($("alleWaehlen")) $("alleWaehlen").addEventListener("change", (ev) => { document.querySelectorAll("#listeBox .auswahl").forEach((cb) => { cb.checked = ev.target.checked; if (cb.checked) auswahl.add(cb.dataset.id); else auswahl.delete(cb.dataset.id); }); auswahlAnzeigen(); });
-      document.querySelectorAll("#listeBox tbody tr").forEach((tr) => tr.addEventListener("click", (ev) => {
+      const sichtbarkeit = () => {
+        document.querySelectorAll("#listeBox tbody tr").forEach((tr) => {
+          const m = tr.dataset.m, j = tr.dataset.j, istJahr = tr.classList.contains("jahr"), istMonat = tr.classList.contains("monat");
+          if (istJahr) { tr.classList.toggle("zu", !filterAktiv && zugeklappt.has("J" + j)); tr.style.display = ""; return; }
+          const jahrZu = !filterAktiv && zugeklappt.has("J" + j);
+          if (istMonat) { tr.classList.toggle("zu", !sichtbarM(m)); tr.style.display = jahrZu ? "none" : ""; return; }
+          tr.style.display = !m || m === "x" ? "" : (jahrZu || !sichtbarM(m) ? "none" : "");
+        });
+      };
+      document.querySelectorAll("#listeBox tr.trenner").forEach((tr) => tr.addEventListener("click", () => {
+        const schluessel = tr.classList.contains("jahr") ? "J" + tr.dataset.j : "M" + tr.dataset.m;
+        if (zugeklappt.has(schluessel)) zugeklappt.delete(schluessel); else zugeklappt.add(schluessel);
+        if (filterAktiv) { meldung("Bei aktiver Suche oder Zeitraum sind alle Gruppen aufgeklappt."); return; }
+        sichtbarkeit();
+      }));
+      sichtbarkeit();
+      document.querySelectorAll("#listeBox tbody tr:not(.trenner)").forEach((tr) => tr.addEventListener("click", (ev) => {
         if (aufraeumen) {   // im Aufräum-Modus wählt ein Klick auf die Zeile aus, statt den Auftrag zu öffnen
           const cb = checkbox(tr);
           if (!cb || ev.target === cb) return;
