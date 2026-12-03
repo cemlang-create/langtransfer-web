@@ -831,6 +831,9 @@ async function fahrtenAbsagen(){
     if (window.ResizeObserver) new ResizeObserver(melden).observe(document.body);
     window.addEventListener("load", melden); melden();
   })();
+
+// Aus der Auftragsliste geöffnet: Auftrag direkt anzeigen
+(function(){ const ref = new URLSearchParams(location.search).get("ref"); if (ref) window.addEventListener("load", () => { try { zeigeTab("verwalten"); auftragOeffnen(ref); } catch (e) {} }); })();
 </script>
 <datalist id="titelListe"><option value="Dr."><option value="Prof."><option value="Prof. Dr."><option value="Dr. med."><option value="Dr. Dr."><option value="Dipl.-Ing."><option value="Mag."></datalist>
 </body>

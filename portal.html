@@ -370,7 +370,7 @@ function route(){
   if (abschnitt === "auftraege" && sichtbar("auftraege")) return ansichtAuftraege(params, noch);
   if (abschnitt === "auftrag" && teile[1] && sichtbar("auftraege")) return ansichtAuftrag(teile[1], noch, params);
   if (abschnitt === "neu" && sichtbar("neuerAuftrag")) return ansichtRahmen("Neuer Auftrag", "Preis berechnen und Angebot oder Auftrag an den Kunden senden.", "kalkulator2.html?embedded=1", true);
-  if (abschnitt === "krankenfahrten" && sichtbar("krankenfahrten")) return ansichtRahmen("Krankenfahrten", "Terminserien anlegen, Bestätigung senden, Zuzahlungsrechnungen je Fahrt.", "krankenfahrt.html?embedded=1", true);
+  if (abschnitt === "krankenfahrten" && sichtbar("krankenfahrten")) return ansichtRahmen("Krankenfahrten", "Terminserien anlegen, Bestätigung senden, Zuzahlungsrechnungen je Fahrt.", "krankenfahrt.html?embedded=1" + (params.get("ref") ? "&ref=" + encodeURIComponent(params.get("ref")) : ""), true);
   if (abschnitt === "stammkunden" && sichtbar("stammkunden")) return ansichtRahmen("Stammkunden", "Kunden mit festen Fahrten und digitaler Zehnerkarte.", "stammkunden.html?embedded=1" + (params.get("id") ? "&id=" + encodeURIComponent(params.get("id")) : ""), true);
   if (abschnitt === "umsatz" && sichtbar("umsatz")) return ansichtUmsatz(params, noch);
   if (abschnitt === "reports" && sichtbar("reports")) return ansichtReports(params, noch);
@@ -762,7 +762,7 @@ async function ansichtAuftraege(params, noch){
   $("main").innerHTML = `<h2 class="seite">Aufträge</h2><p class="unter">Suchen, filtern und einen Auftrag öffnen.</p>
     <div class="filter">
       <input type="search" id="fSuche" placeholder="Suche: Name, Referenz, E-Mail, Adresse, Rechnungsnummer" value="${esc(suche)}">
-      <select id="fStatus">${opt("alle", "Alle (ohne stornierte)", status)}${opt("angefragt", "Neue Anfragen", status)}${opt("angebot", "Offene Angebote", status)}${opt("bestaetigt", "Bestätigt", status)}${opt("heute", "Heute", status)}${opt("zu_fakturieren", "Abrechnung offen", status)}${opt("rechnung_offen", "Rechnung offen", status)}${opt("ueberfaellig", "Überfällig", status)}${opt("bezahlt", "Bezahlt", status)}${opt("storniert", "Storniert", status)}</select>
+      <select id="fStatus">${opt("alle", "Alle (ohne stornierte)", status)}${opt("angefragt", "Neue Anfragen", status)}${opt("angebot", "Offene Angebote", status)}${opt("bestaetigt", "Bestätigt", status)}${opt("heute", "Heute", status)}${opt("ohne_nr", "Ohne Nummer", status)}${opt("zu_fakturieren", "Abrechnung offen", status)}${opt("rechnung_offen", "Rechnung offen", status)}${opt("ueberfaellig", "Überfällig", status)}${opt("bezahlt", "Bezahlt", status)}${opt("storniert", "Storniert", status)}</select>
       <select id="fZeit">${opt("alle", "Alle Zeiten", zeit)}${opt("kommend", "Kommende", zeit)}${opt("vergangen", "Vergangene", zeit)}</select>
       <select id="fSort"><option value="" ${sortP === "" ? "selected" : ""}>Sortiert nach Fahrtzeit</option><option value="nr" ${sortP === "nr" ? "selected" : ""}>Sortiert nach Nummer</option></select>
     </div>
@@ -825,7 +825,7 @@ async function ansichtAuftraege(params, noch){
   async function listeLaden(){
     const nr = ++abfrageNr, a = aktuell();
     try {
-      const d = await api("buchungenListe", { status: a.status, zeit: a.zeit, suche: a.suche, von: a.von, bis: a.bis, sort: a.sort, limit: a.von || a.bis ? 300 : 100 });
+      const d = await api("buchungenListe", { status: a.status, zeit: a.zeit, suche: a.suche, von: a.von, bis: a.bis, sort: a.sort, limit: 300 });
       if (!noch() || nr !== abfrageNr) return;   // veraltete Antwort
       // Hinweis auf ausgeblendete stornierte Aufträge (nur bei "Alle"); der Link schaltet den Filter um
       const stornoHinweis = d.ausgeblendet ? ` ${d.ausgeblendet} stornierte${d.ausgeblendet === 1 ? "r Auftrag" : " Aufträge"} ausgeblendet · <a href="#" data-storno>anzeigen</a>` : "";
@@ -862,9 +862,9 @@ async function ansichtAuftraege(params, noch){
       const beinText = { hin: "Hinfahrt", rueck: "Rückfahrt" };
       $("listeBox").innerHTML = `<div class="tabellenrahmen"><table><thead><tr>${aufraeumen ? '<th style="width:30px;"><input type="checkbox" id="alleWaehlen" title="Alle sichtbaren auswählen"></th>' : ""}<th>Fahrt</th><th>Nr.</th><th>Referenz</th><th>Kunde</th><th>Strecke</th><th>Preis</th><th>Abrechnung</th><th>Status</th></tr></thead><tbody>` +
         fahrten.map((f) => { const r = f.r, zweite = f.typ === "rueck"; const klasse = f.zeit && new Date(f.zeit).getTime() < jetztMs ? "vergangen" : (f === naechste ? "naechste" : ""); return `<tr${klasse ? ` class="${klasse}"` : ""} data-ref="${esc(r.referenz)}" data-id="${esc(r.id)}"${zweite ? ' data-fahrt="rueck"' : ""}>
-          ${aufraeumen ? `<td>${zweite ? "" : `<input type="checkbox" class="auswahl" data-id="${esc(r.id)}" ${auswahl.has(r.id) ? "checked" : ""}>`}</td>` : ""}<td>${esc(zeitText(f.zeit))}${beinText[f.typ] ? `<div class="klein">${beinText[f.typ]}</div>` : ""}</td>
-          <td>${zweite ? "" : esc(r.nr || "")}</td>
-          <td><strong>${esc(r.referenz)}</strong><div class="klein">${r.quelle === "vermittlung" ? esc(r.plattform || "Vermittlung") : r.quelle === "taxi" ? "Taxifahrt" : r.quelle === "pauschal" ? "Pauschal" : "Online"}</div>${r.freifahrt ? '<div class="klein">Freifahrt</div>' : ""}</td>
+          ${aufraeumen ? `<td>${zweite || r.quelle === "krankenfahrt" ? "" : `<input type="checkbox" class="auswahl" data-id="${esc(r.id)}" ${auswahl.has(r.id) ? "checked" : ""}>`}</td>` : ""}<td>${esc(zeitText(f.zeit))}${beinText[f.typ] ? `<div class="klein">${beinText[f.typ]}</div>` : ""}</td>
+          <td>${zweite ? "" : r.quelle === "krankenfahrt" ? `<input type="text" inputmode="numeric" class="kfNr" data-ref="${esc(r.referenz)}" data-fahrt="${esc(r.kfFahrtId)}" value="${esc(r.nr || "")}" placeholder="–" style="width:62px;padding:4px 6px;">` : esc(r.nr || "")}</td>
+          <td><strong>${esc(r.referenz)}</strong><div class="klein">${r.quelle === "vermittlung" ? esc(r.plattform || "Vermittlung") : r.quelle === "taxi" ? "Taxifahrt" : r.quelle === "krankenfahrt" ? "Krankenfahrt · " + (r.krankenfahrtTyp || "") + (r.aufAbruf ? " (auf Abruf)" : "") : r.quelle === "pauschal" ? "Pauschal" : "Online"}</div>${r.freifahrt ? '<div class="klein">Freifahrt</div>' : ""}</td>
           <td>${esc(r.name || "–")}${r.firma ? `<div class="klein">${esc(r.firma)}</div>` : ""}${r.stammkunde ? `<div class="klein">★ Stammkunde</div>` : ""}</td>
           <td class="strecke"><div>${esc(f.von)}</div><div>→ ${esc(f.nach)}</div>${f.ueber ? `<div class="klein">über ${esc(f.ueber)}</div>` : ""}</td>
           <td>${zweite ? '<span class="klein">inkl.</span>' : r.preisBrutto == null ? "–" : esc(eur(r.preisBrutto))}</td>
@@ -883,9 +883,20 @@ async function ansichtAuftraege(params, noch){
           cb.checked = !cb.checked; cb.dispatchEvent(new Event("change"));
           return;
         }
+        if (ev.target.classList && ev.target.classList.contains("kfNr")) return;   // Nummernfeld: kein Öffnen
+        if (tr.querySelector(".kfNr")) { location.hash = "#/krankenfahrten?ref=" + encodeURIComponent(tr.dataset.ref); return; }
         if (!tr.dataset.ref) { meldung("Dieser alte Auftrag hat keine Referenz und lässt sich nicht öffnen. Mit „Aufträge aufräumen“ kannst du ihn stornieren oder löschen.", true); return; }
         location.hash = "#/auftrag/" + encodeURIComponent(tr.dataset.ref);
       }));
+      document.querySelectorAll("#listeBox .kfNr").forEach((inp) => {
+        const alt = inp.value;
+        const senden = async (trotzdem) => {
+          try { const x = await api("auftragsNrAdmin", { aktion: "setzen", referenz: inp.dataset.ref, fahrtId: inp.dataset.fahrt, nr: inp.value.trim(), trotzdem: trotzdem === true }); inp.value = x.nr; inp.style.background = "#e6f4e6"; setTimeout(() => { inp.style.background = ""; }, 1200); }
+          catch (e) { if (/schon/.test(e.message) && confirm(e.message + "\n\nTrotzdem doppelt vergeben?")) return senden(true); inp.value = alt; inp.style.background = "#fbe3e0"; meldung(e.message, true); }
+        };
+        inp.addEventListener("change", () => senden(false));
+        inp.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); inp.blur(); const alle = [...document.querySelectorAll("#listeBox .kfNr")]; const n = alle[alle.indexOf(inp) + 1]; if (n) n.focus(); } });
+      });
       auswahlAnzeigen();
     } catch (e) { if (noch() && nr === abfrageNr) $("listeBox").innerHTML = `<div class="meldung error">${esc(e.message)}</div>`; }
   }
