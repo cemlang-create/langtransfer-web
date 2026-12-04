@@ -123,6 +123,9 @@
     </div>
     <label class="check"><input type="checkbox" id="befreit" onchange="preisAktualisieren()"> Patient ist von der Zuzahlung befreit (Befreiungsausweis) – es wird keine Zuzahlungsrechnung erzeugt <button class="hilfe-knopf" type="button" data-hilfe="befreit" aria-label="Hilfe zur Zuzahlung">?</button></label>
 
+    <div class="field" id="zuzModusFeld"><label for="zuzModus">Zuzahlung des Patienten</label>
+      <select id="zuzModus" onchange="preisAktualisieren()"><option value="alle">Bei jeder Fahrt</option><option value="erste_letzte">Nur bei der ersten und der letzten Fahrt (so genehmigt z. B. die AOK)</option></select></div>
+
     <h2>Strecke</h2>
     <div class="field"><label for="abhol">Abholadresse (zu Hause)</label><input type="text" id="abhol" autocomplete="off" placeholder="Straße, Hausnummer, Ort"></div>
     <div class="field"><label for="ziel">Ziel (Klinik, Dialysezentrum, Praxis)</label><input type="text" id="ziel" autocomplete="off" placeholder="z. B. Klinikum Esslingen"></div>
@@ -214,6 +217,11 @@
     <div id="detail" style="display:none;">
       <h2 id="detailTitel"></h2>
       <div class="preisbox" id="detailInfo"></div>
+      <div id="zuzAendern" style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <label for="detailZuzModus" style="margin:0;"><strong>Zuzahlung des Patienten:</strong></label>
+        <select id="detailZuzModus"><option value="alle">Bei jeder Fahrt</option><option value="erste_letzte">Nur bei der ersten und der letzten Fahrt</option></select>
+        <button type="button" class="sekundaer" id="zuzSpeichern" onclick="zuzahlungModusSpeichern()">Zuzahlung ändern</button>
+      </div>
       <div style="margin:14px 0 8px;">
         <button type="button" class="link-btn" onclick="auswahlOffene()">Alle bis heute offenen auswählen</button>
         <button type="button" class="link-btn" onclick="auswahlLeeren()">Auswahl leeren</button>
@@ -380,7 +388,7 @@ function preisAktualisieren(){
   const zuz = zuzahlungBerechnen(fahrpreis, befreit);
   box.innerHTML =
     `Fahrpreis je Fahrt: <strong>${eur(fahrpreis)}</strong> (${eur(grund)} + ${km.toLocaleString("de-DE")} Besetzt-km × ${eur(proKm)} = ${eur(summe)}${fahrpreis > summe ? `, <span class="warnung">Mindestpreis ${eur(mindest)} greift</span>` : ""})<br>` +
-    (befreit ? `Zuzahlung je Fahrt: <strong>0,00 €</strong> (Patient ist befreit)` : `Zuzahlung je Fahrt: <strong>${eur(zuz)}</strong> (10 %, mind. 5 €, max. 10 €)`);
+    (befreit ? `Zuzahlung je Fahrt: <strong>0,00 €</strong> (Patient ist befreit)` : `Zuzahlung je Fahrt: <strong>${eur(zuz)}</strong> (10 %, mind. 5 €, max. 10 €)${$("zuzModus").value === "erste_letzte" ? " – <strong>nur erste und letzte Fahrt</strong>" : ""}`);
   terminSummeAktualisieren();
 }
 
@@ -469,7 +477,7 @@ async function auftragSenden(){
   const mitRueck = $("mitRueck").checked, z = zeitenLesen();
   const body = {
     patient: { anrede: v("pAnrede"), titel: v("pTitel"), vorname: v("pVorname"), nachname: v("pNachname"), telefon: v("pTelefon"), email: v("pEmail"), rechnungsadresse },
-    krankenkasse: v("kasse"), anlass: $("anlass").value, zuzahlungsbefreit: befreit,
+    krankenkasse: v("kasse"), anlass: $("anlass").value, zuzahlungsbefreit: befreit, zuzahlungModus: $("zuzModus").value,
     tarif: { grundpreis: grund, preisProKm: proKm, mindestpreis: mindest },
     route: { abholadresse: places.abhol.formatted_address, zieladresse: places.ziel.formatted_address, zielName: v("zielName"), km, dauerMin: z.dauerMin, anfahrtMin: z.anfahrtMin, rueckMin: z.rueckMin },
     wartezeitMin: z.wartezeitMin,
@@ -735,6 +743,16 @@ async function auftragOeffnen(referenz, nachAktion){
     if (!nachAktion) $("detail").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) { setStatus("statusListe", e.message, "error"); }
 }
+async function zuzahlungModusSpeichern(){
+  const modus = $("detailZuzModus").value;
+  const text = modus === "erste_letzte" ? "Zuzahlung künftig nur bei der ersten und der letzten Fahrt dieses Auftrags?" : "Zuzahlung wieder bei jeder Fahrt?";
+  if (!confirm(text + "\n\nBereits fakturierte Fahrten bleiben unverändert. Eine neue Mail an den Patienten wird nicht gesendet.")) return;
+  try {
+    const d = await api("krankenfahrtZuzahlung", { referenz: aktuellerAuftrag.referenz, modus });
+    setStatus("statusDetail", `✓ Gespeichert: ${d.geaendert} Fahrt${d.geaendert === 1 ? "" : "en"} angepasst.` + (d.bereitsFakturiert ? ` ${d.bereitsFakturiert} bereits fakturierte Fahrt(en) blieben unverändert.` : ""), "ok");
+    await auftragOeffnen(aktuellerAuftrag.referenz, true);
+  } catch (e) { setStatus("statusDetail", e.message, "error"); }
+}
 function fahrtStatus(f){
   if (f.status === "abgesagt") return { text: "abgesagt", cls: "err", waehlbar: false };
   if (!(f.zuzahlung > 0)) return { text: "keine Zuzahlung", cls: "", waehlbar: false };
@@ -748,6 +766,8 @@ function detailRendern(){
   $("detailInfo").innerHTML = `Ziel: <strong>${a.route.zielName || a.route.zieladresse}</strong> · ${a.route.km.toLocaleString("de-DE")} km<br>` +
     `Fahrpreis je Fahrt ${eur(a.fahrpreisJeFahrt)} · Zuzahlung je Fahrt ${a.zuzahlungsbefreit ? "<strong>befreit</strong>" : "<strong>" + eur(a.zuzahlungJeFahrt) + "</strong>"}<br>` +
     `<span class="grau">${a.patient.email}${a.krankenkasse ? " · " + a.krankenkasse : ""}${a.anlass ? " · " + a.anlass : ""}</span>`;
+  $("zuzAendern").style.display = a.zuzahlungsbefreit ? "none" : "flex";
+  $("detailZuzModus").value = a.zuzahlungModus === "erste_letzte" ? "erste_letzte" : "alle";
   const tb = $("fahrtenTabelle");
   tb.innerHTML = "";
   a.fahrten.forEach((f) => {
