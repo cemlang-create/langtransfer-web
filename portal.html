@@ -567,7 +567,7 @@ async function ansichtUmsatz(params, noch){
           <td><select class="ntArt"><option value="">– wählen –</option><option value="karte">Karte (SumUp)</option><option value="bar">bar</option><option value="ueberweisung">Überweisung</option><option value="link">Zahlungslink (Stripe)</option></select></td>
           <td><input type="date" class="ntDatum" value="${esc(o.fahrt && o.fahrt <= ntHeute ? o.fahrt : ntHeute)}"></td><td><button type="button" class="knopf ntSpeichern">Speichern</button></td></tr>`).join("")}</tbody></table></div>
         <div class="leiste" style="margin-top:10px;"><button type="button" class="knopf gold" id="ntAlle">Alle mit gewählter Zahlungsart speichern</button></div></div>` : "";
-    const zeilen = d.zeilen.map((z) => `<tr data-ref="${esc(z.referenz)}">
+    const zeilen = d.zeilen.map((z) => `<tr data-ref="${esc(z.referenz)}"${z.krankenfahrt ? ' data-kf="1"' : ""}>
         <td>${datumDe(z.eingang)}</td><td>${datumDe(z.fahrt)}</td><td><strong>${esc(z.referenz)}</strong></td><td>${esc(z.kunde)}</td><td>${esc(z.artText)}${z.rechnungsnummer ? `<div class="klein">${esc(z.rechnungsnummer)}</div>` : ""}</td>
         <td class="re">${zahlDe(z.brutto)}</td><td class="re">${zahlDe(z.netto)}</td><td class="re">${zahlDe(z.ust)}${z.auslandBrutto ? `<div class="klein">Ausland ${zahlDe(z.auslandBrutto)}</div>` : ""}</td>
         <td class="re">${z.gebuehr === null ? "–" : zahlDe(z.gebuehr)}${z.gebuehrQuelle === "satz" ? '<div class="klein">nach Satz</div>' : ""}</td><td class="re">${zahlDe(z.auszahlung)}</td>
@@ -634,7 +634,7 @@ async function ansichtUmsatz(params, noch){
     $("umMonat").addEventListener("change", () => { if (/^\d{4}-\d{2}$/.test($("umMonat").value)) sprung($("umMonat").value); });
     $("umZurueck").addEventListener("click", () => sprung(monatVersetzen(monat, -1)));
     $("umVor").addEventListener("click", () => sprung(monatVersetzen(monat, 1)));
-    document.querySelectorAll("#main tr[data-ref]").forEach((tr) => tr.addEventListener("click", () => { location.hash = "#/auftrag/" + encodeURIComponent(tr.dataset.ref); }));
+    document.querySelectorAll("#main tr[data-ref]").forEach((tr) => tr.addEventListener("click", () => { location.hash = (tr.dataset.kf ? "#/krankenfahrten?ref=" : "#/auftrag/") + encodeURIComponent(tr.dataset.ref); }));
     for (const [id, format] of [["umCsv", "csv"], ["umPdf", "pdf"]]) $(id).addEventListener("click", async () => {
       $(id).disabled = true; meldung("Datei wird erstellt …");
       try { const x = await api("umsatzAdmin", { aktion: "export", monat, format }); dateiSpeichern(x.dateiname, x.mime, x.base64); meldung(`${x.dateiname} heruntergeladen.`); }
