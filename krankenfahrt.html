@@ -227,9 +227,48 @@
         <button type="button" class="link-btn" onclick="auswahlLeeren()">Auswahl leeren</button>
       </div>
       <div class="tabellenrahmen"><table>
-        <thead><tr><th></th><th>Datum</th><th>Fahrt</th><th>Zeit</th><th>Zuzahlung</th><th>Status</th></tr></thead>
+        <thead><tr><th></th><th>Datum</th><th>Fahrt</th><th>Zeit</th><th>Fahrpreis</th><th>Zuzahlung</th><th>Status</th></tr></thead>
         <tbody id="fahrtenTabelle"></tbody>
       </table></div>
+      <div class="preisbox" id="aendernBox" style="margin-top:14px;">
+        <strong>Ausgewählte Fahrten ändern</strong> <span class="grau">(erst oben in der Tabelle Fahrten ankreuzen; leere Felder bleiben unverändert)</span>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:8px;">
+          <div class="field" style="margin:0;"><label for="aeZeit">Neue Abholzeit</label><input type="time" id="aeZeit"></div>
+          <div class="field" style="margin:0;"><label for="aeDatum">Neues Datum</label><input type="date" id="aeDatum"></div>
+          <div class="field" style="margin:0;"><label for="aePreis">Neuer Fahrpreis (€)</label><input type="text" id="aePreis" inputmode="decimal" placeholder="z. B. 119,50" style="max-width:130px;"></div>
+          <button type="button" class="sekundaer" onclick="fahrtenAendern()">Änderung speichern</button>
+        </div>
+        <div class="hint">Der Kalender wird mitgeändert, der Patient bekommt keine Mail. Bei Fahrten mit Rechnung sind Zeit, Datum und Preis gesperrt. Die Zuzahlung wird aus dem neuen Fahrpreis neu berechnet.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" class="sekundaer" onclick="zuzahlungBezahltMarkieren(true)">Zuzahlung als bezahlt markieren (ohne Rechnung)</button>
+          <button type="button" class="sekundaer" onclick="zuzahlungBezahltMarkieren(false)">Bezahlt-Markierung entfernen</button>
+        </div>
+      </div>
+      <details id="stammBox" style="margin-top:12px;"><summary><strong>Auftragsdaten ändern</strong> <span class="grau">(Strecke, Patient)</span></summary>
+        <div style="margin-top:8px;">
+          <div class="field"><label for="sdAbhol">Abholadresse</label><input type="text" id="sdAbhol"></div>
+          <div class="field"><label for="sdZiel">Zieladresse</label><input type="text" id="sdZiel"></div>
+          <div class="field"><label for="sdZielName">Name des Ziels (z. B. Klinik)</label><input type="text" id="sdZielName"></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <div class="field"><label for="sdAnrede">Anrede</label><input type="text" id="sdAnrede" style="max-width:110px;"></div>
+            <div class="field"><label for="sdTitel">Titel</label><input type="text" id="sdTitel" style="max-width:110px;"></div>
+            <div class="field"><label for="sdVorname">Vorname</label><input type="text" id="sdVorname"></div>
+            <div class="field"><label for="sdNachname">Nachname</label><input type="text" id="sdNachname"></div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <div class="field"><label for="sdTel">Telefon</label><input type="text" id="sdTel"></div>
+            <div class="field"><label for="sdMail">E-Mail</label><input type="text" id="sdMail"></div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <div class="field"><label for="sdStrasse">Rechnungsadresse: Straße, Nr.</label><input type="text" id="sdStrasse"></div>
+            <div class="field"><label for="sdPlz">PLZ</label><input type="text" id="sdPlz" style="max-width:100px;"></div>
+            <div class="field"><label for="sdOrt">Ort</label><input type="text" id="sdOrt"></div>
+            <div class="field"><label for="sdLand">Land</label><input type="text" id="sdLand" style="max-width:140px;"></div>
+          </div>
+          <div class="hint" id="sdHinweis"></div>
+          <button type="button" class="sekundaer" onclick="stammdatenSpeichern()">Auftragsdaten speichern</button>
+        </div>
+      </details>
       <label class="check" style="margin-top:12px;"><input type="checkbox" id="bezahlt" checked> Zuzahlung wurde bereits bezahlt (z. B. im Fahrzeug) – steht so auf der Rechnung</label>
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:4px;">
         <button type="button" class="sekundaer" id="rechnungBtn" onclick="rechnungSenden(false)">Rechnungen für Auswahl senden</button>
@@ -252,7 +291,8 @@ const API = {
   laden: BASIS + "/krankenfahrtLaden",
   rechnung: BASIS + "/krankenfahrtRechnung",
   absagen: BASIS + "/krankenfahrtAbsagen",
-  krankenfahrtZuzahlung: BASIS + "/krankenfahrtZuzahlung"
+  krankenfahrtZuzahlung: BASIS + "/krankenfahrtZuzahlung",
+  krankenfahrtAendern: BASIS + "/krankenfahrtAendern"
 };
 // Betriebssitz (Start und Ziel jeder Leerfahrt); beim Instanz-Build kommt er aus window.INSTANZ
 const BASIS_ADRESSE = (window.INSTANZ && window.INSTANZ.betrieb && window.INSTANZ.betrieb.basisAdresse) || "Neckarburg 3, 72654 Neckartenzlingen";
@@ -754,10 +794,52 @@ async function zuzahlungModusSpeichern(){
     await auftragOeffnen(aktuellerAuftrag.referenz, true);
   } catch (e) { setStatus("statusDetail", e.message, "error"); }
 }
+async function aenderungSenden(body, erfolgText){
+  try {
+    const d = await api("krankenfahrtAendern", { referenz: aktuellerAuftrag.referenz, ...body });
+    const skip = (d.uebersprungen || []).map((u) => { const f = aktuellerAuftrag.fahrten.find((x) => x.id === u.id); return `${f ? datumKurz(f.datum) + " " + (f.typ === "hin" ? "Hin" : "Rück") : u.id}: ${u.grund}`; });
+    setStatus("statusDetail", `✓ ${erfolgText(d)}` + (d.kalenderFehler ? ` Achtung: ${d.kalenderFehler} Kalendereintrag/-einträge konnten nicht angepasst werden.` : "") + (skip.length ? ` Übersprungen: ${skip.join("; ")}.` : ""), d.kalenderFehler || skip.length ? "warn" : "ok");
+    await auftragOeffnen(aktuellerAuftrag.referenz, true);
+  } catch (e) { setStatus("statusDetail", e.message, "error"); }
+}
+async function fahrtenAendern(){
+  const ids = ausgewaehlteIds();
+  if (!ids.length) return setStatus("statusDetail", "Bitte zuerst Fahrten in der Tabelle ankreuzen.", "error");
+  const zeit = $("aeZeit").value, datum = $("aeDatum").value, fahrpreis = $("aePreis").value.trim();
+  if (!zeit && !datum && !fahrpreis) return setStatus("statusDetail", "Bitte neue Abholzeit, neues Datum oder neuen Fahrpreis eintragen.", "error");
+  const was = [zeit ? `Abholzeit ${zeit}` : "", datum ? `Datum ${datum.split("-").reverse().join(".")}` : "", fahrpreis ? `Fahrpreis ${fahrpreis} €` : ""].filter(Boolean).join(", ");
+  if (!confirm(`${ids.length} Fahrt(en) ändern: ${was}?\n\nKalender wird angepasst, der Patient bekommt keine Mail.`)) return;
+  await aenderungSenden({ aktion: "fahrten", fahrtIds: ids, zeit, datum, fahrpreis }, (d) => `${d.geaendert} Fahrt(en) geändert.`);
+  $("aeZeit").value = ""; $("aeDatum").value = ""; $("aePreis").value = "";
+}
+async function zuzahlungBezahltMarkieren(setzen){
+  const ids = ausgewaehlteIds();
+  if (!ids.length) return setStatus("statusDetail", "Bitte zuerst Fahrten in der Tabelle ankreuzen.", "error");
+  if (setzen && !confirm(`Zuzahlung bei ${ids.length} Fahrt(en) als bezahlt markieren? Dafür wird keine Rechnung erstellt oder gesendet.`)) return;
+  await aenderungSenden({ aktion: "zahlung", fahrtIds: ids, bezahlt: setzen }, (d) => setzen ? `${d.geaendert} Fahrt(en) als bezahlt markiert (ohne Rechnung).` : `Markierung bei ${d.geaendert} Fahrt(en) entfernt.`);
+}
+function stammdatenFuellen(){
+  const a = aktuellerAuftrag, p = a.patient || {}, ra = p.rechnungsadresse || {};
+  const set = (id, v) => { $(id).value = v || ""; };
+  set("sdAbhol", a.route.abholadresse); set("sdZiel", a.route.zieladresse); set("sdZielName", a.route.zielName);
+  set("sdAnrede", p.anrede); set("sdTitel", p.titel); set("sdVorname", p.vorname); set("sdNachname", p.nachname); set("sdTel", p.telefon); set("sdMail", p.email);
+  set("sdStrasse", ra.strasse); set("sdPlz", ra.plz); set("sdOrt", ra.ort); set("sdLand", ra.land);
+  ["sdAnrede", "sdTitel", "sdVorname", "sdNachname", "sdStrasse", "sdPlz", "sdOrt", "sdLand"].forEach((id) => { $(id).disabled = !!a.rechnungGesperrt; });
+  $("sdHinweis").textContent = a.rechnungGesperrt ? "Name und Rechnungsadresse sind gesperrt, weil schon eine Rechnung erstellt wurde. Strecke, E-Mail und Telefon kannst du ändern." : "Die Kalendereinträge werden mit angepasst. Die gefahrenen Kilometer und der Fahrpreis ändern sich dadurch nicht – den Preis änderst du oben pro Fahrt.";
+}
+async function stammdatenSpeichern(){
+  const v = (id) => $(id).value.trim();
+  if (!confirm("Auftragsdaten speichern? Der Kalender wird angepasst, der Patient bekommt keine Mail.")) return;
+  await aenderungSenden({ aktion: "stammdaten",
+    route: { abholadresse: v("sdAbhol"), zieladresse: v("sdZiel"), zielName: v("sdZielName") },
+    patient: { anrede: v("sdAnrede"), titel: v("sdTitel"), vorname: v("sdVorname"), nachname: v("sdNachname"), telefon: v("sdTel"), email: v("sdMail"), rechnungsadresse: { strasse: v("sdStrasse"), plz: v("sdPlz"), ort: v("sdOrt"), land: v("sdLand") } } },
+    () => "Auftragsdaten gespeichert.");
+}
 function fahrtStatus(f){
   if (f.status === "abgesagt") return { text: "abgesagt", cls: "err", waehlbar: false };
   if (!(f.zuzahlung > 0)) return { text: "keine Zuzahlung", cls: "", waehlbar: false };
   if (f.rechnungsnummer) return { text: f.rechnungsnummer, cls: "ok", waehlbar: true, fakturiert: true };
+  if (f.zuzahlungBezahlt) return { text: "bezahlt (ohne Rechnung)", cls: "ok", waehlbar: true, bezahltOhne: true };
   if (f.datum > heuteLokal()) return { text: "geplant", cls: "", waehlbar: true, zukunft: true };
   return { text: "offen", cls: "warn", waehlbar: true };
 }
@@ -769,6 +851,7 @@ function detailRendern(){
     `<span class="grau">${a.patient.email}${a.krankenkasse ? " · " + a.krankenkasse : ""}${a.anlass ? " · " + a.anlass : ""}</span>`;
   $("zuzAendern").style.display = a.zuzahlungsbefreit ? "none" : "flex";
   $("detailZuzModus").value = a.zuzahlungModus === "erste_letzte" ? "erste_letzte" : "alle";
+  stammdatenFuellen();
   const tb = $("fahrtenTabelle");
   tb.innerHTML = "";
   a.fahrten.forEach((f) => {
@@ -777,7 +860,7 @@ function detailRendern(){
     tr.innerHTML = `<td><input type="checkbox" data-id="${f.id}" ${s.waehlbar ? "" : "disabled"}></td>` +
       `<td>${datumKurz(f.datum)}</td><td>${f.typ === "hin" ? "Hinfahrt" : "Rückfahrt"}</td>` +
       `<td>${f.startISO ? new Date(f.startISO).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : '<span class="grau">auf Abruf</span>'}</td>` +
-      `<td>${eur(f.zuzahlung)}</td><td><span class="badge ${s.cls}">${s.text}</span></td>`;
+      `<td>${eur(f.fahrpreis)}</td><td>${eur(f.zuzahlung)}</td><td><span class="badge ${s.cls}">${s.text}</span></td>`;
     tb.appendChild(tr);
   });
 }
@@ -787,7 +870,7 @@ function auswahlOffene(){
   auswahlLeeren();
   aktuellerAuftrag.fahrten.forEach((f) => {
     const s = fahrtStatus(f);
-    if (s.waehlbar && !s.fakturiert && !s.zukunft) { const c = document.querySelector(`#fahrtenTabelle input[data-id="${f.id}"]`); if (c) c.checked = true; }
+    if (s.waehlbar && !s.fakturiert && !s.bezahltOhne && !s.zukunft) { const c = document.querySelector(`#fahrtenTabelle input[data-id="${f.id}"]`); if (c) c.checked = true; }
   });
   const n = ausgewaehlteIds().length;
   setStatus("statusDetail", n ? `${n} offene Fahrten ausgewählt.` : "Keine offenen Fahrten bis heute.", "");
