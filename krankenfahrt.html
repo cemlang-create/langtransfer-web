@@ -837,7 +837,7 @@ async function stammdatenSpeichern(){
 }
 function fahrtStatus(f){
   if (f.status === "abgesagt") return { text: "abgesagt", cls: "err", waehlbar: false };
-  if (!(f.zuzahlung > 0)) return { text: "keine Zuzahlung", cls: "", waehlbar: false };
+  if (!(f.zuzahlung > 0)) return { text: "keine Zuzahlung", cls: "", waehlbar: true, keineZuz: true };   // anwählbar, damit Zeit/Preis änderbar sind
   if (f.rechnungsnummer) return { text: f.rechnungsnummer, cls: "ok", waehlbar: true, fakturiert: true };
   if (f.zuzahlungBezahlt) return { text: "bezahlt (ohne Rechnung)", cls: "ok", waehlbar: true, bezahltOhne: true };
   if (f.datum > heuteLokal()) return { text: "geplant", cls: "", waehlbar: true, zukunft: true };
@@ -870,7 +870,7 @@ function auswahlOffene(){
   auswahlLeeren();
   aktuellerAuftrag.fahrten.forEach((f) => {
     const s = fahrtStatus(f);
-    if (s.waehlbar && !s.fakturiert && !s.bezahltOhne && !s.zukunft) { const c = document.querySelector(`#fahrtenTabelle input[data-id="${f.id}"]`); if (c) c.checked = true; }
+    if (s.waehlbar && !s.fakturiert && !s.bezahltOhne && !s.keineZuz && !s.zukunft) { const c = document.querySelector(`#fahrtenTabelle input[data-id="${f.id}"]`); if (c) c.checked = true; }
   });
   const n = ausgewaehlteIds().length;
   setStatus("statusDetail", n ? `${n} offene Fahrten ausgewählt.` : "Keine offenen Fahrten bis heute.", "");
