@@ -585,7 +585,7 @@ function berlinZeit(datumStr, zeitStr){
 }
 /** Der Vortag der Abholung um 18:00 Uhr deutscher Zeit. */
 function vortag18Uhr(d){ const b = teileBerlin(d); const v = new Date(Date.UTC(b.y, b.m - 1, b.d - 1)); const p = (n) => String(n).padStart(2, "0"); return berlinZeit(`${v.getUTCFullYear()}-${p(v.getUTCMonth() + 1)}-${p(v.getUTCDate())}`, "18:00"); }
-const AKTION_BIS = new Date(berlinZeit("2026-12-20", "23:59").getTime() + 59000);
+const AKTION_BIS = new Date(berlinZeit("2027-03-31", "23:59").getTime() + 59000);
 const VERFUEGBARKEIT_URL = "https://europe-west1-lang-transfer.cloudfunctions.net/verfuegbarkeitPruefen";
 const GUTSCHEIN_URL = "https://europe-west1-lang-transfer.cloudfunctions.net/gutscheinPruefen";
 const BUCHUNG_URL = "https://europe-west1-lang-transfer.cloudfunctions.net/buchungErstellen";
@@ -908,7 +908,7 @@ async function berechneFahrtplan({ abholPlace, zielPlace, zwischenPlace, eingabe
   const kundenLegs = W ? [await strecke(A, W), await strecke(W, Z)] : [await strecke(A, Z)];
   const rueckfahrt = await strecke(Z, BASIS_ADRESSE);
   // Bei Zwischenziel: direkte Vergleichsstrecke Abholort -> Ziel, um später
-  // den Umweg (Mehrstrecke durchs Zwischenziel) fürs Einführungsangebot
+  // den Umweg (Mehrstrecke durchs Zwischenziel) fürs Winterangebot
   // herauszurechnen.
   const direkt = W ? await strecke(A, Z) : null;
 
@@ -1101,7 +1101,7 @@ function anfahrtPreis(km){
 }
 
 /**
- * Berechnet Grundpreis, Zuschläge und Einführungsangebot/-rabatt für EIN Bein
+ * Berechnet Grundpreis, Zuschläge und Winterangebot/-rabatt für EIN Bein
  * der Fahrt (Hinfahrt oder Rückfahrt). Wird bei einfacher Fahrt einmal, bei
  * Hin- und Rückfahrt zweimal aufgerufen und am Ende zusammengerechnet.
  */
@@ -1119,7 +1119,7 @@ function beinPreisBerechnen(fahrtplan, fahrgaeste){
 
   const regulaer = grundpreis + fahrgastzuschlag + nachtzuschlag;
 
-  // Einführungsangebot Flughafentransfer (beide Richtungen: GVV -> Flughafen oder Flughafen -> GVV)
+  // Winterangebot Flughafentransfer (beide Richtungen: GVV -> Flughafen oder Flughafen -> GVV)
   const abholGVV = PLZ_GVV.includes(plz(fahrtplan.abhol));
   const zielGVV = PLZ_GVV.includes(plz(fahrtplan.ziel));
   const abholFlughafen = istFlughafenStuttgart(fahrtplan.abhol);
@@ -1147,7 +1147,7 @@ function beinAufschluesseln(praefix, bein, fahrtplan, fahrgaeste){
   s += `<div><span>Fahrgäste (${fahrgaeste}; ab dem 5.: ${bein.zusatzFahrgaeste} × 5 €)</span><span>${fmt(bein.fahrgastzuschlag)} €</span></div>`;
   s += `<div><span>Nachtzuschlag (Abholung ${uhr(fahrtplan.abholung)} / Ankunft ${uhr(fahrtplan.ankunft)})</span><span>${fmt(bein.nachtzuschlag)} €</span></div>`;
   if (bein.aktionGilt) {
-    s += `<div class="titel"><span>${praefix}Einführungsangebot</span><span></span></div>`;
+    s += `<div class="titel"><span>${praefix}Winterangebot</span><span></span></div>`;
     s += `<div><span>Aktionspreis (${fahrgaeste >= 5 ? "ab 5" : "bis 4"} Fahrgäste)</span><span>${fmt(bein.aktionBasis)} €</span></div>`;
     if (fahrtplan.umwegKm > 0) {
       s += `<div><span>Umweg durch Zwischenziel (${fahrtplan.umwegKm.toFixed(1)} km × 1,50 €)</span><span>${fmt(bein.umwegAufschlag)} €</span></div>`;
@@ -1188,7 +1188,7 @@ async function preisBerechnen(){
 
   const regulaer = hin.regulaer + (ruck ? ruck.regulaer : 0);
   const anyAktionGilt = hin.aktionGilt || (ruck && ruck.aktionGilt);
-  // Wenn Hin- UND Rückfahrt beide das Flughafen-Einführungsangebot erfüllen,
+  // Wenn Hin- UND Rückfahrt beide das Flughafen-Winterangebot erfüllen,
   // gilt nicht 2× der Einzelpreis, sondern der Paketpreis laut Flyer
   // ("Paket Hin & Zurück", 85 €, Zuschläge s. u.).
   const beidePaketAktion = !!(ruck && hin.aktionGilt && ruck.aktionGilt);
@@ -1207,7 +1207,7 @@ async function preisBerechnen(){
   let rabattProzent = 0;
   gutscheinStatusEl.textContent = "";
   gutscheinStatusEl.classList.remove("warn");
-  // Ein Gutscheincode wirkt auch beim Flughafen-Einführungsangebot: Der Prozentwert wird vom Aktionspreis abgezogen
+  // Ein Gutscheincode wirkt auch beim Flughafen-Winterangebot: Der Prozentwert wird vom Aktionspreis abgezogen
   if (gutscheinCode) {
     try {
       const gAntwort = await fetch(GUTSCHEIN_URL, {
@@ -1253,15 +1253,15 @@ async function preisBerechnen(){
   const aktionEl = document.getElementById("aktionText");
   aktionEl.style.display = (anyAktionGilt || allgemeinerRabattAktiv) ? "block" : "none";
   aktionEl.textContent = beidePaketAktion
-    ? "Einführungsangebot Flughafentransfer – Hin- und Rückfahrt-Paket – gültig bis 20.12.2026"
+    ? "Winterangebot Flughafentransfer – Hin- und Rückfahrt-Paket – gültig bis 31.03.2027"
     : anyAktionGilt
-      ? "Einführungsangebot Flughafentransfer – gültig bis 20.12.2026"
-      : "Einführungsangebot: 10 % Rabatt – gültig bis 20.12.2026";
+      ? "Winterangebot Flughafentransfer – gültig bis 31.03.2027"
+      : "Winterangebot: 10 % Rabatt – gültig bis 31.03.2027";
 
   let r = beinAufschluesseln(ruck ? "Hinfahrt – " : "", hin, plan, fahrgaeste);
   if (ruck) r += beinAufschluesseln("Rückfahrt – ", ruck, planRueck, fahrgaeste);
   if (beidePaketAktion) {
-    r += `<div class="titel"><span>Einführungsangebot Hin- und Rückfahrt-Paket</span><span></span></div>`;
+    r += `<div class="titel"><span>Winterangebot Hin- und Rückfahrt-Paket</span><span></span></div>`;
     r += `<div><span>Paketpreis (${fahrgaeste >= 5 ? "ab 5" : "bis 4"} Fahrgäste)</span><span>${fmt(fahrgaeste >= 5 ? 105 : 85)} €</span></div>`;
   }
   r += `<div class="titel"><span>Endbetrag</span><span></span></div>`;
@@ -1269,7 +1269,7 @@ async function preisBerechnen(){
   r += `<div><span>zzgl. MwSt. 19 %</span><span>${fmt(mwst)} €</span></div>`;
   if (allgemeinerRabattAktiv) {
     r += `<div><span>Preis vor Rabatt</span><span>${fmt(endpreisVorRabatt)} €</span></div>`;
-    r += `<div><span>Einführungsangebot (-10%)</span><span>-${fmt(endpreisVorRabatt - endpreisNachRabatt)} €</span></div>`;
+    r += `<div><span>Winterangebot (-10%)</span><span>-${fmt(endpreisVorRabatt - endpreisNachRabatt)} €</span></div>`;
   }
   if (rabattProzent > 0) {
     r += `<div><span>Preis vor Gutschein</span><span>${fmt(endpreisVorRabatt)} €</span></div>`;

@@ -585,7 +585,7 @@ function berlinZeit(datumStr, zeitStr){
 }
 /** Der Vortag der Abholung um 18:00 Uhr deutscher Zeit. */
 function vortag18Uhr(d){ const b = teileBerlin(d); const v = new Date(Date.UTC(b.y, b.m - 1, b.d - 1)); const p = (n) => String(n).padStart(2, "0"); return berlinZeit(`${v.getUTCFullYear()}-${p(v.getUTCMonth() + 1)}-${p(v.getUTCDate())}`, "18:00"); }
-const AKTION_BIS = new Date(berlinZeit("2026-12-20", "23:59").getTime() + 59000);
+const AKTION_BIS = new Date(berlinZeit("2027-03-31", "23:59").getTime() + 59000);
 const VERFUEGBARKEIT_URL = "https://europe-west1-lang-transfer.cloudfunctions.net/verfuegbarkeitPruefen";
 const GUTSCHEIN_URL = "https://europe-west1-lang-transfer.cloudfunctions.net/gutscheinPruefen";
 const BUCHUNG_URL = "https://europe-west1-lang-transfer.cloudfunctions.net/buchungErstellen";
@@ -1139,7 +1139,7 @@ function beinAufschluesseln(praefix, bein, fahrtplan, fahrgaeste){
   s += `<div><span>Passengers (${fahrgaeste}; from the 5th: ${bein.zusatzFahrgaeste} × €5)</span><span>${fmt(bein.fahrgastzuschlag)} €</span></div>`;
   s += `<div><span>Night surcharge (pickup ${uhr(fahrtplan.abholung)} / arrival ${uhr(fahrtplan.ankunft)})</span><span>${fmt(bein.nachtzuschlag)} €</span></div>`;
   if (bein.aktionGilt) {
-    s += `<div class="titel"><span>${praefix}Introductory offer</span><span></span></div>`;
+    s += `<div class="titel"><span>${praefix}Winter offer</span><span></span></div>`;
     s += `<div><span>Special price (${fahrgaeste >= 5 ? "5+" : "up to 4"} passengers)</span><span>${fmt(bein.aktionBasis)} €</span></div>`;
     if (fahrtplan.umwegKm > 0) {
       s += `<div><span>Detour via stop-over (${fahrtplan.umwegKm.toFixed(1)} km × €1.50)</span><span>${fmt(bein.umwegAufschlag)} €</span></div>`;
@@ -1245,15 +1245,15 @@ async function preisBerechnen(){
   const aktionEl = document.getElementById("aktionText");
   aktionEl.style.display = (anyAktionGilt || allgemeinerRabattAktiv) ? "block" : "none";
   aktionEl.textContent = beidePaketAktion
-    ? "Introductory offer, airport transfer – round-trip package – valid until 20 Dec 2026"
+    ? "Winter offer, airport transfer – round-trip package – valid until 31 Mar 2027"
     : anyAktionGilt
-      ? "Introductory offer, airport transfer – valid until 20 Dec 2026"
-      : "Introductory offer: 10% discount – valid until 20 Dec 2026";
+      ? "Winter offer, airport transfer – valid until 31 Mar 2027"
+      : "Winter offer: 10% discount – valid until 31 Mar 2027";
 
   let r = beinAufschluesseln(ruck ? "Outbound trip – " : "", hin, plan, fahrgaeste);
   if (ruck) r += beinAufschluesseln("Return trip – ", ruck, planRueck, fahrgaeste);
   if (beidePaketAktion) {
-    r += `<div class="titel"><span>Introductory offer, round-trip package</span><span></span></div>`;
+    r += `<div class="titel"><span>Winter offer, round-trip package</span><span></span></div>`;
     r += `<div><span>Package price (${fahrgaeste >= 5 ? "5+" : "up to 4"} passengers)</span><span>${fmt(fahrgaeste >= 5 ? 105 : 85)} €</span></div>`;
   }
   r += `<div class="titel"><span>Total</span><span></span></div>`;
@@ -1261,7 +1261,7 @@ async function preisBerechnen(){
   r += `<div><span>plus 19% VAT</span><span>${fmt(mwst)} €</span></div>`;
   if (allgemeinerRabattAktiv) {
     r += `<div><span>Price before discount</span><span>${fmt(endpreisVorRabatt)} €</span></div>`;
-    r += `<div><span>Introductory offer (-10%)</span><span>-${fmt(endpreisVorRabatt - endpreisNachRabatt)} €</span></div>`;
+    r += `<div><span>Winter offer (-10%)</span><span>-${fmt(endpreisVorRabatt - endpreisNachRabatt)} €</span></div>`;
   }
   if (rabattProzent > 0) {
     r += `<div><span>Price before voucher</span><span>${fmt(endpreisVorRabatt)} €</span></div>`;

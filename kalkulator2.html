@@ -398,7 +398,7 @@ const PLZ_NECKARTENZLINGEN = "72654";
 // GVV Neckartenzlingen: Neckartenzlingen, Altdorf, Altenriet, Bempflingen, Neckartailfingen, Schlaitdorf; zusätzlich Aichtal (alle Teilorte)
 const PLZ_GVV = ["72654", "72655", "72657", "72658", "72666", "72667", "72631"];
 const PLZ_FLUGHAFEN_STR = "70629";
-const AKTION_BIS = new Date("2026-12-20T23:59:59");
+const AKTION_BIS = new Date("2027-03-31T23:59:59");
 const GUTSCHEIN_URL = "https://europe-west1-lang-transfer.cloudfunctions.net/gutscheinPruefen";
 // Zugang: das Passwort kommt vom Portal-Login (gleicher Browserspeicher).
 function adminKeyLesen(){ try { return localStorage.getItem("lt_admin_key") || ""; } catch (e) { return ""; } }
@@ -860,7 +860,7 @@ function beinDetailHtml(praefix, b, fp, fahrgaeste){
   s += `<div><span>Nachtzuschlag<small>22:30–5:30 Uhr bei Abholung oder Ankunft</small></span><span>${fmt(b.nachtzuschlag)} €</span></div>`;
   s += `<div><span><strong>Regulärer Preis</strong></span><span><strong>${fmt(b.regulaer)} €</strong></span></div>`;
   if (b.aktionGilt) {
-    s += `<div class="titel"><span>Einführungsangebot Flughafentransfer (ersetzt regulären Preis)</span><span></span></div>`;
+    s += `<div class="titel"><span>Winterangebot Flughafentransfer (ersetzt regulären Preis)</span><span></span></div>`;
     s += `<div><span>Aktionspreis (${fahrgaeste >= 5 ? "ab 5" : "bis 4"} Fahrgäste)</span><span>${fmt(b.aktionBasis)} €</span></div>`;
     if (fp.umwegKm > 0) s += `<div><span>Umweg durch Zwischenziel<small>${fp.umwegKm.toFixed(1)} km × 1,50 €</small></span><span>${fmt(b.umwegAufschlag)} €</span></div>`;
     if (b.nachtzuschlag > 0) s += `<div><span>+ Nachtzuschlag</span><span>${fmt(b.nachtzuschlag)} €</span></div>`;
@@ -935,7 +935,7 @@ async function preisBerechnen(){
     const gutscheinStatusEl = document.getElementById("gutscheinStatus");
     gutscheinStatusEl.textContent = "";
     let gutscheinProzent = 0;
-    // Ein Gutscheincode wirkt auch beim Flughafen-Einführungsangebot: Der Prozentwert wird vom Aktionspreis abgezogen
+    // Ein Gutscheincode wirkt auch beim Flughafen-Winterangebot: Der Prozentwert wird vom Aktionspreis abgezogen
   if (gutscheinCode) {
       try {
         const gAntwort = await fetch(GUTSCHEIN_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: gutscheinCode }) });
@@ -988,14 +988,14 @@ async function preisBerechnen(){
     r += `<div class="titel"><span>Zusammenfassung</span><span></span></div>`;
     r += `<div class="sub2"><span>Zum Vergleich: regulärer Preis ohne Aktionen</span><span>${fmt(regulaer)} €</span></div>`;
     if (beidePaketAktion) {
-      r += `<div><span>Einführungsangebot Hin- &amp; Rückfahrt-Paket<small>Paketpreis ${fahrgaeste >= 5 ? "ab 5" : "bis 4"} Fahrgäste ${fmt(paketBasis)} € + Nacht-/Umwegzuschläge</small></span><span>${fmt(endpreisVorRabatt)} €</span></div>`;
+      r += `<div><span>Winterangebot Hin- &amp; Rückfahrt-Paket<small>Paketpreis ${fahrgaeste >= 5 ? "ab 5" : "bis 4"} Fahrgäste ${fmt(paketBasis)} € + Nacht-/Umwegzuschläge</small></span><span>${fmt(endpreisVorRabatt)} €</span></div>`;
     } else if (anyAktionGilt) {
-      r += `<div><span>Preis mit Einführungsangebot (Flughafen)</span><span>${fmt(endpreisVorRabatt)} €</span></div>`;
+      r += `<div><span>Preis mit Winterangebot (Flughafen)</span><span>${fmt(endpreisVorRabatt)} €</span></div>`;
     } else {
       r += `<div><span>Preis vor Rabatt</span><span>${fmt(endpreisVorRabatt)} €</span></div>`;
     }
     if (gutscheinProzent > 0) r += `<div><span>Gutschein ${gutscheinCode.toUpperCase()} (-${gutscheinProzent}%)</span><span>-${fmt(endpreisVorRabatt - nachStandard)} €</span></div>`;
-    if (einfuehrungsProzent > 0) r += `<div><span>Einführungsangebot bis 20.12. (-${einfuehrungsProzent}%)</span><span>-${fmt(endpreisVorRabatt - nachStandard)} €</span></div>`;
+    if (einfuehrungsProzent > 0) r += `<div><span>Winterangebot bis 31.03. (-${einfuehrungsProzent}%)</span><span>-${fmt(endpreisVorRabatt - nachStandard)} €</span></div>`;
     if (manuellProzent > 0) r += `<div><span>Eigener Rabatt (-${manuellProzent}%)</span><span>-${fmt(nachStandard - nachManuell)} €</span></div>`;
     if (sonderzuschlag > 0) r += `<div><span>Sonderzuschlag</span><span>+${fmt(sonderzuschlag)} €</span></div>`;
     if (eigenerPreis !== null) {
