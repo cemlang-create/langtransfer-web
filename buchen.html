@@ -1190,12 +1190,12 @@ async function preisBerechnen(){
   const anyAktionGilt = hin.aktionGilt || (ruck && ruck.aktionGilt);
   // Wenn Hin- UND Rückfahrt beide das Flughafen-Winterangebot erfüllen,
   // gilt nicht 2× der Einzelpreis, sondern der Paketpreis laut Flyer
-  // ("Paket Hin & Zurück", 85 €, Zuschläge s. u.).
+  // ("Paket Hin & Zurück", 90 €, Zuschläge s. u.).
   const beidePaketAktion = !!(ruck && hin.aktionGilt && ruck.aktionGilt);
 
   let endpreisVorRabatt;
   if (beidePaketAktion) {
-    const paketBasis = fahrgaeste >= 5 ? 105 : 85; // analog zum 10-€-Aufschlag/Fahrt ab 5 Personen
+    const paketBasis = fahrgaeste >= 5 ? 110 : 90; // 2 × Aktionspreis (45 €, ab 5 Personen 55 €) – Winterangebot
     endpreisVorRabatt = paketBasis + hin.nachtzuschlag + ruck.nachtzuschlag + hin.umwegAufschlag + ruck.umwegAufschlag;
   } else {
     endpreisVorRabatt = hin.endpreis + (ruck ? ruck.endpreis : 0);
@@ -1262,7 +1262,7 @@ async function preisBerechnen(){
   if (ruck) r += beinAufschluesseln("Rückfahrt – ", ruck, planRueck, fahrgaeste);
   if (beidePaketAktion) {
     r += `<div class="titel"><span>Winterangebot Hin- und Rückfahrt-Paket</span><span></span></div>`;
-    r += `<div><span>Paketpreis (${fahrgaeste >= 5 ? "ab 5" : "bis 4"} Fahrgäste)</span><span>${fmt(fahrgaeste >= 5 ? 105 : 85)} €</span></div>`;
+    r += `<div><span>Paketpreis (${fahrgaeste >= 5 ? "ab 5" : "bis 4"} Fahrgäste)</span><span>${fmt(fahrgaeste >= 5 ? 110 : 90)} €</span></div>`;
   }
   r += `<div class="titel"><span>Endbetrag</span><span></span></div>`;
   r += `<div><span>Nettobetrag</span><span>${fmt(netto)} €</span></div>`;

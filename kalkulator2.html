@@ -924,7 +924,7 @@ async function preisBerechnen(){
 
     let endpreisVorRabatt, paketBasis = 0;
     if (beidePaketAktion) {
-      paketBasis = fahrgaeste >= 5 ? 105 : 85;
+      paketBasis = fahrgaeste >= 5 ? 110 : 90;
       endpreisVorRabatt = paketBasis + hin.nachtzuschlag + ruck.nachtzuschlag + hin.umwegAufschlag + ruck.umwegAufschlag;
     } else {
       endpreisVorRabatt = hin.endpreis + (ruck ? ruck.endpreis : 0);
