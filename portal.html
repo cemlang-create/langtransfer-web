@@ -442,7 +442,7 @@ async function ansichtReports(params, noch){
   try { [arch, einst] = await Promise.all([api("reportAdmin", { aktion: "archiv" }), api("reportAdmin", { aktion: "einstellungenLaden" })]); }
   catch (err) { if (!noch()) return; $("main").innerHTML = kopf + `<div class="rahmenkarte" style="color:var(--err);">${esc(err.message)}</div>`; return; }
   if (!noch()) return;
-  const heute = new Date().toLocaleDateString("sv-SE"), [v0, b0] = reportSchnellwahl("vorwoche");
+  const heute = new Date().toLocaleDateString("sv-SE"), [v0, b0] = reportSchnellwahl("vorwoche"); const dvZeitraum = reportSchnellwahl("vormonat");
   const wahl = [["dieseWoche", "Diese Woche"], ["vorwoche", "Letzte Woche"], ["monat", "Dieser Monat"], ["vormonat", "Letzter Monat"], ["quartal", "Dieses Quartal"], ["vorquartal", "Letztes Quartal"], ["jahr", "Dieses Jahr"], ["vorjahr", "Letztes Jahr"]];
   const archivZeilen = arch.liste.map((a) => `<tr data-id="${esc(a.id)}" style="cursor:default;"><td><strong>${esc(a.titel)}</strong></td><td>${datumDe(a.von)} – ${datumDe(a.bis)}</td><td class="re">${zahlDe(a.umsatzBrutto)}</td><td class="re">${a.fahrten}</td><td>${a.mailGesendet ? `<span class="badge ok">gesendet</span>` : `<span class="badge warn">nicht gesendet</span>`}</td><td style="white-space:nowrap;"><button type="button" class="knopf rpAnsehen">Ansehen</button> <button type="button" class="knopf rpArchivPdf">PDF</button></td></tr>`).join("");
   $("main").innerHTML = kopf + `
@@ -450,6 +450,11 @@ async function ansichtReports(params, noch){
       <div class="leiste" style="align-items:flex-end;"><div><label for="rpVon">Von</label><input type="date" id="rpVon" value="${v0}" max="${heute}" style="width:160px;"></div><div><label for="rpBis">Bis</label><input type="date" id="rpBis" value="${b0}" style="width:160px;"></div><button type="button" class="knopf gold" id="rpGo">Auswerten</button></div>
       <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;">${wahl.map(([k, t]) => `<button type="button" class="knopf rpWahl" data-art="${k}" style="padding:6px 10px;font-size:13px;">${t}</button>`).join("")}</div>
       <div class="klein" id="rpMeldung" style="min-height:18px;margin-top:8px;"></div></div>
+    <div class="rahmenkarte" style="margin-bottom:16px;"><div style="font-weight:700;margin-bottom:4px;">Rechnungen &amp; Belege für DATEV / Steuerberater</div>
+      <div class="klein" style="margin-bottom:8px;">Alle Rechnungen, Stornorechnungen und Belege (inkl. Zuzahlungsrechnungen der Krankenfahrten) mit Rechnungsdatum im Zeitraum als PDF-ZIP mit Übersichtsliste (CSV).</div>
+      <div class="leiste" style="align-items:flex-end;"><div><label for="dvVon">Von</label><input type="date" id="dvVon" value="${dvZeitraum[0]}" style="width:160px;"></div><div><label for="dvBis">Bis</label><input type="date" id="dvBis" value="${dvZeitraum[1]}" style="width:160px;"></div><button type="button" class="knopf gold" id="dvZip">ZIP herunterladen</button></div>
+      <div class="leiste" style="align-items:flex-end;margin-top:10px;"><div><label for="dvNr">Einzelne Rechnung (Nummer)</label><input type="text" id="dvNr" placeholder="z. B. LT-26-12" style="width:200px;"></div><button type="button" class="knopf" id="dvEinzeln">PDF herunterladen</button></div>
+      <div class="klein" id="dvMeldung" style="min-height:18px;margin-top:8px;"></div></div>
     <div id="rpErgebnis"></div>
     <h3 style="margin:28px 0 8px;font-size:1.05rem;">Automatische Reports (Archiv)</h3>
     ${arch.liste.length ? `<div class="tabellenrahmen"><table><thead><tr><th>Report</th><th>Zeitraum</th><th class="re">Umsatz €</th><th class="re">Fahrten</th><th>Mail</th><th></th></tr></thead><tbody>${archivZeilen}</tbody></table></div>` : `<div class="rahmenkarte klein">Noch keine automatischen Reports. Der erste entsteht am nächsten Montag um 6 Uhr, oder du erzeugst ihn unten sofort.</div>`}
@@ -481,6 +486,22 @@ async function ansichtReports(params, noch){
     try { const x = await api("reportAdmin", { aktion: "auswerten", von, bis }); meldung(""); zeigen("Auswertung", x.report, null); }
     catch (err) { meldung(err.message, true); } finally { $("rpGo").disabled = false; }
   };
+  const dvMeld = (t, fehler) => { const m = $("dvMeldung"); m.textContent = t || ""; m.style.color = fehler ? "var(--err)" : ""; };
+  const dvLaden = async (daten, knopf) => {
+    const k = $(knopf); k.disabled = true; dvMeld("Datei wird erstellt – bei vielen Rechnungen kann das etwas dauern …");
+    try { const x = await api("reportAdmin", daten); dateiSpeichern(x.dateiname, x.mime, x.base64); dvMeld(`${x.dateiname} heruntergeladen${x.anzahl ? ` (${x.anzahl} Dokumente)` : ""}.`); }
+    catch (err) { dvMeld(err.message, true); } finally { k.disabled = false; }
+  };
+  $("dvZip").addEventListener("click", () => {
+    const von = $("dvVon").value, bis = $("dvBis").value;
+    if (!von || !bis) { dvMeld("Bitte Von und Bis wählen.", true); return; }
+    dvLaden({ aktion: "datevExport", von, bis }, "dvZip");
+  });
+  $("dvEinzeln").addEventListener("click", () => {
+    const nummer = $("dvNr").value.trim();
+    if (!nummer) { dvMeld("Bitte eine Rechnungsnummer eingeben.", true); return; }
+    dvLaden({ aktion: "datevExport", nummer }, "dvEinzeln");
+  });
   $("rpGo").addEventListener("click", auswerten);
   document.querySelectorAll(".rpWahl").forEach((b) => b.addEventListener("click", () => { const [v, e] = reportSchnellwahl(b.dataset.art); $("rpVon").value = v; $("rpBis").value = e; auswerten(); }));
   document.querySelectorAll("#main tr[data-id]").forEach((tr) => {
